@@ -1,0 +1,138 @@
+---
+alwaysApply: true
+---
+# shadcn/ui Setup and Usage Guide
+
+## Initial Setup
+
+If shadcn/ui is not installed or properly configured, use the initialization command:
+
+```bash
+npx shadcn@latest init
+```
+
+This command will:
+- Create the `components.json` configuration file
+- Set up the required directory structure
+- Install necessary dependencies
+- Configure Tailwind CSS with shadcn/ui themes
+
+## Adding Components
+
+To add individual components to your project:
+
+```bash
+npx shadcn@latest add button
+npx shadcn@latest add card
+npx shadcn@latest add input
+npx shadcn@latest add dialog
+```
+
+Replace `button` with any available component name.
+
+## Project Structure
+
+After initialization, your project should have:
+
+- `components.json` - Configuration file
+- `src/lib/utils.ts` - Utility functions for className merging
+- `src/components/ui/` - Directory for shadcn/ui components
+- Updated `src/app/globals.css` - With CSS variables and theme configuration
+
+## Required Dependencies
+
+Ensure these packages are installed:
+
+```bash
+npm install class-variance-authority clsx tailwind-merge
+npm install lucide-react  # for icons
+```
+
+## Troubleshooting
+
+### Missing tw-animate-css Error
+
+If you encounter "Can't resolve 'tw-animate-css'" error:
+
+1. Remove the import from [globals.css](mdc:src/app/globals.css):
+   ```css
+   @import "tw-animate-css";  // Remove this line
+   ```
+
+2. Or install the missing dependency:
+   ```bash
+   npm install tw-animate-css
+   ```
+
+### Configuration Check
+
+Verify [components.json](mdc:components.json) exists and contains proper aliases:
+
+```json
+{
+  "aliases": {
+    "components": "@/components",
+    "utils": "@/lib/utils"
+  }
+}
+```
+
+### Import Paths
+
+Use the configured aliases when importing components:
+
+```typescript
+import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+```
+
+## Available Commands
+
+- `npx shadcn@latest add [component]` - Add a specific component
+- `npx shadcn@latest diff [component]` - Check for component updates
+- `npx shadcn@latest update` - Update all components
+
+## Security Considerations
+
+### Form Components Security
+When using form components with user input:
+
+```typescript
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+
+// ✅ CORRECT - Always validate and sanitize
+const handleSubmit = (formData: FormData) => {
+  const name = formData.get('name')?.toString().trim();
+  
+  if (!name || name.length > 255) {
+    // Handle validation error
+    return;
+  }
+  
+  // Safe to submit
+};
+
+// ❌ FORBIDDEN - Direct user input without validation
+const handleUnsafeSubmit = (formData: FormData) => {
+  const data = formData.get('name'); // No validation!
+  submitToAPI(data); // Dangerous!
+};
+```
+
+### Content Display Security
+When displaying user-generated content:
+
+```typescript
+// ✅ CORRECT - Escape content if needed
+<Card>
+  <CardContent>
+    {sanitizedContent} // Use validated/sanitized content
+  </CardContent>
+</Card>
+
+// ❌ FORBIDDEN - Raw user content
+<Card>
+  <CardContent dangerouslySetInnerHTML={{__html: userContent}} />
+</Card>
+```

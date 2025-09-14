@@ -1,0 +1,289 @@
+---
+globs: src/app/**/*.tsx,src/components/**/*.tsx
+description: Frontend patterns for flashcard app with Clerk authentication
+---
+
+# Frontend Patterns for Flashcard App
+
+## Authentication with Clerk
+
+Follow the established pattern from [src/app/page.tsx](mdc:src/app/page.tsx):
+
+```typescript
+"use client";
+
+import { useUser } from "@clerk/nextjs";
+import { useState, useEffect } from "react";
+
+export default function Component() {
+  const { user, isLoaded } = useUser();
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (isLoaded && user) {
+      // Fetch user data
+    } else if (isLoaded) {
+      setLoading(false);
+    }
+  }, [isLoaded, user]);
+
+  if (!isLoaded || loading) {
+    return <div className="flex items-center justify-center min-h-screen">
+      <div className="text-xl">Loading...</div>
+    </div>;
+  }
+
+  if (!user) {
+    // Show unauthenticated UI
+    return <div>Please sign in</div>;
+  }
+
+  // Show authenticated UI
+  return <div>Welcome {user.firstName}!</div>;
+}
+```
+
+## Data Fetching Patterns
+
+### Fetch User's Data
+Always include `userId` in API calls:
+
+```typescript
+const fetchDecks = async () => {
+  try {
+    const response = await fetch(`/api/decks?userId=${user?.id}`);
+    if (response.ok) {
+      const data = await response.json();
+      setDecks(data);
+    }
+  } catch (error) {
+    console.error('Error fetching decks:', error);
+  } finally {
+    setLoading(false);
+  }
+};
+```
+
+### Creating Resources
+Include user context in POST requests:
+
+```typescript
+const createDeck = async (name: string, description?: string) => {
+  try {
+    const response = await fetch('/api/decks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        description,
+        userId: user?.id,
+      }),
+    });
+    
+    if (response.ok) {
+      const newDeck = await response.json();
+      setDecks(prev => [...prev, newDeck]);
+    }
+  } catch (error) {
+    console.error('Error creating deck:', error);
+  }
+};
+```
+
+## UI Component Patterns
+
+### Use Lucide Icons
+Import icons from lucide-react as established:
+
+```typescript
+import { Plus, BookOpen, Brain, Target } from "lucide-react";
+```
+
+### Button Patterns
+Use the shadcn Button component:
+
+```typescript
+import { Button } from "@/components/ui/button";
+
+// Primary action
+<Button className="flex items-center gap-2">
+  <Plus className="w-4 h-4" />
+  Create New Deck
+</Button>
+
+// Secondary action
+<Button variant="outline" size="sm">
+  Edit
+</Button>
+```
+
+### Loading States
+Consistent loading UI:
+
+```typescript
+if (!isLoaded || loading) {
+  return (
+    <div className="flex items-center justify-center min-h-screen">
+      <div className="text-xl">Loading...</div>
+    </div>
+  );
+}
+```
+
+### Empty States
+User-friendly empty states with call-to-action:
+
+```typescript
+{decks.length === 0 ? (
+  <div className="text-center py-12">
+    <BookOpen className="w-16 h-16 mx-auto mb-6 text-muted-foreground" />
+    <h2 className="text-2xl font-semibold mb-4">No decks yet</h2>
+    <p className="text-muted-foreground mb-6 max-w-md mx-auto">
+      Create your first deck to start learning!
+    </p>
+    <Button onClick={createDeck}>
+      <Plus className="w-4 h-4 mr-2" />
+      Create Your First Deck
+    </Button>
+  </div>
+) : (
+  // Show decks
+)}
+```
+
+## TypeScript Interfaces
+
+Define interfaces that match the database schema:
+
+```typescript
+interface Deck {
+  id: number;
+  name: string;
+  description: string | null;
+  userId: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface Card {
+  id: number;
+  deckId: number;
+  front: string;
+  back: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface UserProgress {
+  id: number;
+  userId: string;
+  cardId: number;
+  correctAttempts: number;
+  totalAttempts: number;
+  lastReviewed: string;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+## Styling Patterns
+
+### Tailwind Classes
+Use consistent Tailwind patterns:
+
+```typescript
+// Container layouts
+<div className="container mx-auto p-6">
+
+// Card layouts
+<div className="border rounded-lg p-6 hover:shadow-lg transition-shadow cursor-pointer">
+
+// Grid layouts
+<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+
+// Flex layouts
+<div className="flex justify-between items-center mb-8">
+
+// Text styles
+<h1 className="text-3xl font-bold mb-2">
+<p className="text-muted-foreground">
+```
+
+### Responsive Design
+Always consider mobile-first design:
+
+```typescript
+// Responsive grids
+<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+
+// Responsive flex
+<div className="flex flex-col sm:flex-row gap-4">
+
+// Responsive text
+<h1 className="text-2xl sm:text-3xl font-bold">
+```
+
+## Error Handling
+
+### API Error States
+Handle API errors gracefully:
+
+```typescript
+const [error, setError] = useState<string | null>(null);
+
+try {
+  const response = await fetch('/api/decks');
+  if (!response.ok) {
+    throw new Error('Failed to fetch decks');
+  }
+  const data = await response.json();
+  setDecks(data);
+  setError(null);
+} catch (err) {
+  setError('Failed to load decks. Please try again.');
+  console.error('Error:', err);
+}
+
+// Show error in UI
+{error && (
+  <div className="text-red-500 text-center p-4">
+    {error}
+  </div>
+)}
+```
+
+## Accessibility
+
+### Semantic HTML
+Use proper semantic elements:
+
+```typescript
+<main className="container mx-auto p-6">
+  <header className="flex justify-between items-center mb-8">
+    <h1 className="text-3xl font-bold">My Decks</h1>
+  </header>
+  
+  <section aria-label="Deck list">
+    {/* Deck content */}
+  </section>
+</main>
+```
+
+### ARIA Labels
+Add appropriate ARIA labels:
+
+```typescript
+<button 
+  aria-label="Create new flashcard deck"
+  className="..."
+>
+  <Plus className="w-4 h-4" />
+  Create Deck
+</button>
+```
+
+---
+
+**Remember**: Keep UI patterns consistent with the established design system and always consider user experience.

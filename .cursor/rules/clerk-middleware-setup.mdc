@@ -1,0 +1,211 @@
+---
+globs: src/middleware.ts,src/app/layout.tsx
+description: Clerk middleware and layout configuration for authentication
+---
+
+# Clerk Middleware & Layout Configuration
+
+## Middleware Configuration
+
+The [src/middleware.ts](mdc:src/middleware.ts) file MUST protect all routes:
+
+```typescript
+import { clerkMiddleware } from "@clerk/nextjs/server";
+
+export default clerkMiddleware();
+
+export const config = {
+  matcher: [
+    // Skip Next.js internals and all static files, unless found in search params
+    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
+    // Always run for API routes - CRITICAL for security
+    "/(api|trpc)(.*)",
+  ],
+};
+```
+
+**IMPORTANT**: The matcher pattern MUST include `"/(api|trpc)(.*)"` to protect all API routes.
+
+## Layout Authentication UI
+
+Follow the established pattern from [src/app/layout.tsx](mdc:src/app/layout.tsx):
+
+```typescript
+import {
+  ClerkProvider,
+  SignInButton,
+  SignUpButton,
+  SignedIn,
+  SignedOut,
+  UserButton,
+} from "@clerk/nextjs";
+import { dark } from "@clerk/themes";
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <ClerkProvider
+      appearance={{
+        baseTheme: dark
+      }}
+    >
+      <html lang="en" className="dark">
+        <body>
+          <header className="flex justify-between items-center p-4 border-b">
+            <h1 className="text-xl font-bold">Flashcard App</h1>
+            <div className="flex items-center gap-4">
+              <SignedOut>
+                <SignInButton mode="modal">
+                  <Button variant="default">Sign In</Button>
+                </SignInButton>
+                <SignUpButton mode="modal">
+                  <Button variant="secondary">Sign Up</Button>
+                </SignUpButton>
+              </SignedOut>
+              <SignedIn>
+                <UserButton />
+              </SignedIn>
+            </div>
+          </header>
+          {children}
+        </body>
+      </html>
+    </ClerkProvider>
+  );
+}
+```
+
+## Environment Variables Required
+
+Ensure these Clerk environment variables are set in `.env.local`:
+
+```bash
+# Clerk Authentication - Required
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="pk_test_..."
+CLERK_SECRET_KEY="sk_test_..."
+
+# Optional: Custom URLs
+NEXT_PUBLIC_CLERK_SIGN_IN_URL="/sign-in"
+NEXT_PUBLIC_CLERK_SIGN_UP_URL="/sign-up"
+NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL="/"
+NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL="/"
+```
+
+## Authentication States
+
+### Three States to Handle
+1. **Loading**: `!isLoaded` - Clerk is initializing
+2. **Unauthenticated**: `isLoaded && !user` - Show sign-in UI
+3. **Authenticated**: `isLoaded && user` - Show protected content
+
+### Loading State Pattern
+```typescript
+if (!isLoaded) {
+  return (
+    <div className="flex items-center justify-center min-h-screen">
+      <div className="text-xl">Loading...</div>
+    </div>
+  );
+}
+```
+
+### Unauthenticated State Pattern
+```typescript
+if (!user) {
+  return (
+    <div className="flex flex-col items-center justify-center min-h-screen">
+      <h1 className="text-4xl font-bold mb-4">Welcome to FlashCard App</h1>
+      <p className="text-muted-foreground mb-8">
+        Sign in to start creating your flashcard decks!
+      </p>
+    </div>
+  );
+}
+```
+
+### Authenticated State Pattern
+```typescript
+// Safe to use user.id for data operations
+const userId = user.id;
+const userName = user.firstName;
+
+return (
+  <div className="container mx-auto p-6">
+    <h1>Welcome back, {userName}!</h1>
+    {/* Protected content */}
+  </div>
+);
+```
+
+## API Route Authentication
+
+Use `auth()` from Clerk in API routes:
+
+```typescript
+import { auth } from "@clerk/nextjs/server";
+
+export async function GET() {
+  const { userId } = auth();
+  
+  if (!userId) {
+    return NextResponse.json(
+      { error: 'Unauthorized' },
+      { status: 401 }
+    );
+  }
+  
+  // Proceed with authenticated request
+}
+```
+
+## Security Headers
+
+Clerk middleware automatically handles:
+- ✅ CSRF protection
+- ✅ Session validation
+- ✅ Token verification
+- ✅ Route protection
+
+## Common Authentication Patterns
+
+### Redirect After Sign-in
+```typescript
+// Set in environment or Clerk dashboard
+NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL="/"
+NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL="/"
+```
+
+### Modal vs Redirect Mode
+```typescript
+// Modal (current setup) - Better UX
+<SignInButton mode="modal">
+  <Button>Sign In</Button>
+</SignInButton>
+
+// Redirect mode - Full page
+<SignInButton mode="redirect" redirectUrl="/dashboard">
+  <Button>Sign In</Button>
+</SignInButton>
+```
+
+### Custom Sign-in Pages (Optional)
+If creating custom sign-in pages:
+
+```typescript
+// Create pages at:
+// - src/app/sign-in/[[...sign-in]]/page.tsx
+// - src/app/sign-up/[[...sign-up]]/page.tsx
+
+import { SignIn } from "@clerk/nextjs";
+
+export default function SignInPage() {
+  return <SignIn />;
+}
+```
+
+---
+
+**Remember**: Never modify the core authentication flow. Always use Clerk's provided components and hooks for consistency and security.

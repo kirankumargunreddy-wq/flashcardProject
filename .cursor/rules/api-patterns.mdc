@@ -1,0 +1,232 @@
+---
+globs: src/app/api/**/*.ts
+description: API route patterns for flashcard app using Drizzle ORM
+---
+
+# API Route Patterns for Flashcard App
+
+## Established API Structure
+
+Follow the patterns established in existing API routes:
+
+- [src/app/api/decks/route.ts](mdc:src/app/api/decks/route.ts)
+- [src/app/api/cards/[id]/route.ts](mdc:src/app/api/cards/[id]/route.ts)
+- [src/app/api/flashcards/route.ts](mdc:src/app/api/flashcards/route.ts)
+
+## Required Imports Pattern
+
+```typescript
+import { NextRequest, NextResponse } from 'next/server';
+import { db } from '@/db';
+import { decks, cards, userProgress } from '@/db/schema';
+import { eq, and } from 'drizzle-orm';
+```
+
+## GET Route Patterns
+
+### User-Filtered Queries
+Always filter by `userId` for user-owned resources:
+
+```typescript
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const userId = searchParams.get('userId');
+    
+    if (userId) {
+      const userDecks = await db
+        .select()
+        .from(decks)
+        .where(eq(decks.userId, userId))
+        .orderBy(decks.createdAt);
+      
+      return NextResponse.json(userDecks);
+    }
+  } catch (error) {
+    console.error('Error fetching decks:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch decks' },
+      { status: 500 }
+    );
+  }
+}
+```
+
+### Resource with Relations
+Use joins to get related data efficiently:
+
+```typescript
+const deckCards = await db
+  .select({
+    id: cards.id,
+    front: cards.front,
+    back: cards.back,
+    deckId: cards.deckId,
+    deckName: decks.name,
+    deckDescription: decks.description,
+  })
+  .from(cards)
+  .leftJoin(decks, eq(cards.deckId, decks.id))
+  .where(eq(cards.deckId, parseInt(deckId)));
+```
+
+## POST Route Patterns
+
+### Input Validation
+Always validate required fields:
+
+```typescript
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const { name, description, userId } = body;
+
+    if (!name || !userId) {
+      return NextResponse.json(
+        { error: 'Name and userId are required' },
+        { status: 400 }
+      );
+    }
+
+    const newDeck = await db.insert(decks).values({
+      name,
+      description: description || null,
+      userId,
+    }).returning();
+
+    return NextResponse.json(newDeck[0], { status: 201 });
+  } catch (error) {
+    console.error('Error creating deck:', error);
+    return NextResponse.json(
+      { error: 'Failed to create deck' },
+      { status: 500 }
+    );
+  }
+}
+```
+
+## PUT Route Patterns
+
+### Resource Updates
+Always use `.returning()` and check if resource exists:
+
+```typescript
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const id = parseInt(params.id);
+    const body = await request.json();
+    const { name, description, isActive } = body;
+
+    const updatedDeck = await db
+      .update(decks)
+      .set({
+        name,
+        description: description || null,
+        isActive: isActive !== undefined ? isActive : true,
+        updatedAt: new Date(),
+      })
+      .where(eq(decks.id, id))
+      .returning();
+
+    if (updatedDeck.length === 0) {
+      return NextResponse.json(
+        { error: 'Deck not found' },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json(updatedDeck[0]);
+  } catch (error) {
+    console.error('Error updating deck:', error);
+    return NextResponse.json(
+      { error: 'Failed to update deck' },
+      { status: 500 }
+    );
+  }
+}
+```
+
+## DELETE Route Patterns
+
+### Cascade Deletions
+Handle related records properly:
+
+```typescript
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const deckId = parseInt(params.id);
+
+    // First delete related cards
+    await db.delete(cards).where(eq(cards.deckId, deckId));
+
+    // Then delete the deck
+    const deletedDeck = await db
+      .delete(decks)
+      .where(eq(decks.id, deckId))
+      .returning();
+
+    if (deletedDeck.length === 0) {
+      return NextResponse.json(
+        { error: 'Deck not found' },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json(
+      { message: 'Deck and all associated cards deleted successfully' },
+      { status: 200 }
+    );
+  } catch (error) {
+    console.error('Error deleting deck:', error);
+    return NextResponse.json(
+      { error: 'Failed to delete deck' },
+      { status: 500 }
+    );
+  }
+}
+```
+
+## Response Standards
+
+### Success Responses
+- GET: Return data directly or as array
+- POST: Return created resource with 201 status
+- PUT: Return updated resource with 200 status  
+- DELETE: Return success message with 200 status
+
+### Error Responses
+- 400: Bad request (missing required fields)
+- 404: Resource not found
+- 500: Server error (database/unexpected errors)
+
+```typescript
+// Standard error format
+return NextResponse.json(
+  { error: 'Descriptive error message' },
+  { status: 400 }
+);
+```
+
+## Security Considerations
+
+### User Authorization
+- Always verify `userId` matches authenticated user
+- Filter all queries by user ownership
+- Never expose other users' data
+- Use Clerk's user ID consistently
+
+### Input Sanitization
+- Validate all required fields
+- Use `parseInt()` for numeric IDs
+- Handle null/undefined values explicitly
+- Escape special characters when needed
+
+---
+
+**Remember**: All API routes must follow these established patterns for consistency and security.

@@ -1,0 +1,294 @@
+---
+globs: src/app/api/**/*.ts
+description: Input validation and data sanitization for user security
+---
+
+# Data Validation & Security Rules
+
+## Input Validation Requirements
+
+**ALL user inputs MUST be validated before database operations to prevent security vulnerabilities.**
+
+## API Request Validation Patterns
+
+### Required Field Validation
+```typescript
+export async function POST(request: NextRequest) {
+  try {
+    const { userId } = auth();
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const { name, description } = body;
+
+    // SECURITY: Validate required fields
+    if (!name || typeof name !== 'string') {
+      return NextResponse.json(
+        { error: 'Name is required and must be a string' },
+        { status: 400 }
+      );
+    }
+
+    // SECURITY: Validate optional fields if present
+    if (description && typeof description !== 'string') {
+      return NextResponse.json(
+        { error: 'Description must be a string' },
+        { status: 400 }
+      );
+    }
+
+    // SECURITY: Sanitize inputs
+    const sanitizedName = name.trim().slice(0, 255); // Limit length
+    const sanitizedDescription = description?.trim().slice(0, 1000) || null;
+
+    // Safe to proceed
+  } catch (error) {
+    return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
+  }
+}
+```
+
+### ID Parameter Validation
+```typescript
+export async function GET(
+  request: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  const { userId } = auth();
+  if (!userId) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  // SECURITY: Validate and sanitize ID parameter
+  const id = parseInt(params.id);
+  if (isNaN(id) || id <= 0) {
+    return NextResponse.json(
+      { error: 'Invalid ID parameter' },
+      { status: 400 }
+    );
+  }
+
+  // Safe to use validated ID
+}
+```
+
+## Card Content Validation
+
+### Flashcard Data Validation
+```typescript
+// For card creation/update
+const validateCardData = (front: any, back: any) => {
+  const errors: string[] = [];
+
+  // SECURITY: Validate front content
+  if (!front || typeof front !== 'string') {
+    errors.push('Front content is required and must be text');
+  } else if (front.trim().length === 0) {
+    errors.push('Front content cannot be empty');
+  } else if (front.length > 2000) {
+    errors.push('Front content too long (max 2000 characters)');
+  }
+
+  // SECURITY: Validate back content
+  if (!back || typeof back !== 'string') {
+    errors.push('Back content is required and must be text');
+  } else if (back.trim().length === 0) {
+    errors.push('Back content cannot be empty');
+  } else if (back.length > 2000) {
+    errors.push('Back content too long (max 2000 characters)');
+  }
+
+  return {
+    isValid: errors.length === 0,
+    errors,
+    sanitized: errors.length === 0 ? {
+      front: front.trim(),
+      back: back.trim()
+    } : null
+  };
+};
+
+// Usage in API route
+export async function POST(request: NextRequest) {
+  const body = await request.json();
+  const { front, back, deckId } = body;
+
+  const validation = validateCardData(front, back);
+  if (!validation.isValid) {
+    return NextResponse.json(
+      { error: validation.errors[0] },
+      { status: 400 }
+    );
+  }
+
+  // Use validation.sanitized.front and validation.sanitized.back
+}
+```
+
+## Query Parameter Validation
+
+### User ID Validation from Query Params
+```typescript
+export async function GET(request: NextRequest) {
+  const { userId: authUserId } = auth();
+  if (!authUserId) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  const requestedUserId = searchParams.get('userId');
+
+  // SECURITY: Ensure user can only request their own data
+  if (requestedUserId && requestedUserId !== authUserId) {
+    return NextResponse.json(
+      { error: 'Cannot access other user data' },
+      { status: 403 }
+    );
+  }
+
+  // Safe to proceed with authUserId
+  const userDecks = await db
+    .select()
+    .from(decks)
+    .where(eq(decks.userId, authUserId));
+}
+```
+
+### Pagination Validation
+```typescript
+const validatePagination = (searchParams: URLSearchParams) => {
+  const page = parseInt(searchParams.get('page') || '1');
+  const limit = parseInt(searchParams.get('limit') || '20');
+
+  // SECURITY: Validate pagination parameters
+  if (isNaN(page) || page < 1) {
+    throw new Error('Invalid page parameter');
+  }
+
+  if (isNaN(limit) || limit < 1 || limit > 100) {
+    throw new Error('Invalid limit parameter (max 100)');
+  }
+
+  return {
+    page,
+    limit,
+    offset: (page - 1) * limit
+  };
+};
+```
+
+## Content Sanitization
+
+### HTML/Script Prevention
+```typescript
+const sanitizeContent = (content: string): string => {
+  // SECURITY: Remove potentially dangerous content
+  return content
+    .trim()
+    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '') // Remove scripts
+    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '') // Remove iframes
+    .replace(/javascript:/gi, '') // Remove javascript: URLs
+    .replace(/on\w+\s*=/gi, ''); // Remove event handlers
+};
+
+// Usage
+const safeFront = sanitizeContent(front);
+const safeBack = sanitizeContent(back);
+```
+
+### Length Limitations
+```typescript
+const LIMITS = {
+  DECK_NAME: 255,
+  DECK_DESCRIPTION: 1000,
+  CARD_FRONT: 2000,
+  CARD_BACK: 2000,
+} as const;
+
+const validateLength = (content: string, field: keyof typeof LIMITS): boolean => {
+  return content.length <= LIMITS[field];
+};
+```
+
+## Rate Limiting Considerations
+
+### Request Frequency Validation
+```typescript
+// Consider implementing rate limiting for intensive operations
+const RATE_LIMITS = {
+  CARD_CREATION: 10, // per minute
+  DECK_CREATION: 5,  // per minute
+} as const;
+
+// This would require additional rate limiting middleware
+// but validation structure should be prepared
+```
+
+## File Upload Validation (Future)
+
+### If adding image support to cards
+```typescript
+const validateImageUpload = (file: File) => {
+  const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+  const maxSize = 5 * 1024 * 1024; // 5MB
+
+  if (!allowedTypes.includes(file.type)) {
+    throw new Error('Invalid file type. Only JPEG, PNG, and WebP allowed.');
+  }
+
+  if (file.size > maxSize) {
+    throw new Error('File too large. Maximum size is 5MB.');
+  }
+
+  return true;
+};
+```
+
+## Database Constraint Validation
+
+### Ensure database constraints match validation
+```typescript
+// These should match your Drizzle schema constraints
+const DB_CONSTRAINTS = {
+  // From schema.ts - decks table
+  DECK_NAME_REQUIRED: true,
+  DECK_USER_ID_REQUIRED: true,
+  
+  // From schema.ts - cards table  
+  CARD_FRONT_REQUIRED: true,
+  CARD_BACK_REQUIRED: true,
+  CARD_DECK_ID_REQUIRED: true,
+  
+  // From schema.ts - user_progress table
+  PROGRESS_USER_ID_REQUIRED: true,
+  PROGRESS_CARD_ID_REQUIRED: true,
+} as const;
+```
+
+## Error Response Sanitization
+
+### Safe Error Messages
+```typescript
+// SECURITY: Never leak sensitive information in errors
+const getSafeErrorMessage = (error: unknown): string => {
+  // Log full error for debugging (server-side only)
+  console.error('API Error:', error);
+  
+  // Return generic message to client
+  if (error instanceof Error) {
+    // Only return specific validation errors
+    if (error.message.includes('required') || error.message.includes('invalid')) {
+      return error.message;
+    }
+  }
+  
+  // Generic message for unexpected errors
+  return 'An error occurred processing your request';
+};
+```
+
+---
+
+**CRITICAL**: All user inputs are potential attack vectors. Always validate, sanitize, and limit user-provided data before database operations.

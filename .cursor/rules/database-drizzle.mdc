@@ -1,0 +1,142 @@
+---
+alwaysApply: true
+description: Database interactions must always use Drizzle ORM with the defined schema
+---
+
+# Database Interaction Rules - Drizzle ORM
+
+## Schema and Connection
+
+All database interactions MUST use the established Drizzle schema and connection:
+
+- **Schema**: Use tables from [src/db/schema.ts](mdc:src/db/schema.ts)
+- **Connection**: Import `db` from [src/db/index.ts](mdc:src/db/index.ts)
+
+## Required Tables Structure
+
+### Core Tables
+- `decks`: Collections of flashcards (e.g., "Indonesian Language", "British History")
+- `cards`: Individual flashcards with front/back content
+- `user_progress`: Tracks learning progress for each card
+
+### Table Relationships
+- `cards.deckId` → `decks.id` (foreign key)
+- `user_progress.cardId` → `cards.id` (foreign key)
+- `user_progress.userId` → Clerk user ID (text field)
+
+## Drizzle Query Patterns
+
+### ✅ REQUIRED Patterns
+
+```typescript
+import { db } from '@/db';
+import { decks, cards, userProgress } from '@/db/schema';
+import { eq, and } from 'drizzle-orm';
+
+// SELECT with joins
+const deckWithCards = await db
+  .select({
+    id: cards.id,
+    front: cards.front,
+    back: cards.back,
+    deckName: decks.name,
+  })
+  .from(cards)
+  .leftJoin(decks, eq(cards.deckId, decks.id))
+  .where(eq(cards.deckId, deckId));
+
+// INSERT with returning
+const newDeck = await db.insert(decks).values({
+  name,
+  description,
+  userId,
+}).returning();
+
+// UPDATE with conditions
+const updatedCard = await db
+  .update(cards)
+  .set({ front, back, updatedAt: new Date() })
+  .where(eq(cards.id, cardId))
+  .returning();
+```
+
+### ❌ FORBIDDEN Patterns
+
+- Raw SQL queries without Drizzle
+- Direct database connections bypassing `db` import
+- Hardcoded table names as strings
+- Missing foreign key constraints
+- Not using `.returning()` for insert/update operations
+
+## API Route Standards
+
+### User Authentication Context
+Always filter by `userId` for user-owned resources:
+
+```typescript
+// Get user's decks
+const userDecks = await db
+  .select()
+  .from(decks)
+  .where(eq(decks.userId, userId));
+
+// Get cards for user's decks only
+const userCards = await db
+  .select()
+  .from(cards)
+  .leftJoin(decks, eq(cards.deckId, decks.id))
+  .where(eq(decks.userId, userId));
+```
+
+### Error Handling
+Always wrap database operations in try-catch:
+
+```typescript
+try {
+  const result = await db.operation();
+  return NextResponse.json(result);
+} catch (error) {
+  console.error('Database error:', error);
+  return NextResponse.json({ error: 'Operation failed' }, { status: 500 });
+}
+```
+
+## Data Validation
+
+### Required Fields
+- `decks`: `name`, `userId` are required
+- `cards`: `front`, `back`, `deckId` are required  
+- `user_progress`: `userId`, `cardId` are required
+
+### Type Safety
+Always use TypeScript interfaces that match the schema:
+
+```typescript
+interface Deck {
+  id: number;
+  name: string;
+  description: string | null;
+  userId: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+## Migration and Schema Changes
+
+- Use `npm run db:generate` to create migrations
+- Use `npm run db:push` to apply schema changes
+- Never modify database directly - all changes through Drizzle migrations
+- Always backup before schema changes in production
+
+## Query Optimization
+
+- Use `leftJoin` for optional relationships
+- Use `eq()` for exact matches, `and()` for multiple conditions
+- Always specify `.orderBy()` for consistent results
+- Use `.limit()` and `.offset()` for pagination when needed
+
+---
+
+**CRITICAL**: Never bypass these patterns. All database code must use Drizzle ORM with the established schema structure.
