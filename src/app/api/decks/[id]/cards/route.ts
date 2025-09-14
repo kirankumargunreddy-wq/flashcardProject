@@ -6,10 +6,11 @@ import { eq } from 'drizzle-orm';
 // GET /api/decks/[id]/cards - Get all cards for a specific deck
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const deckId = parseInt(params.id);
+    const { id } = await params;
+    const deckId = parseInt(id);
 
     // Verify deck exists
     const deck = await db.select().from(decks).where(eq(decks.id, deckId));
@@ -41,10 +42,11 @@ export async function GET(
 // POST /api/decks/[id]/cards - Create a new card in a specific deck
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const deckId = parseInt(params.id);
+    const { id } = await params;
+    const deckId = parseInt(id);
     const body = await request.json();
     const { front, back } = body;
 

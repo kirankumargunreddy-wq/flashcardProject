@@ -6,10 +6,11 @@ import { eq } from 'drizzle-orm';
 // GET /api/cards/[id] - Get a specific card
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const cardId = parseInt(params.id);
+    const { id } = await params;
+    const cardId = parseInt(id);
 
     const card = await db.select().from(cards).where(eq(cards.id, cardId));
     
@@ -33,10 +34,11 @@ export async function GET(
 // PUT /api/cards/[id] - Update a card
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const cardId = parseInt(params.id);
+    const { id } = await params;
+    const cardId = parseInt(id);
     const body = await request.json();
     const { front, back, isActive } = body;
 
@@ -78,10 +80,11 @@ export async function PUT(
 // DELETE /api/cards/[id] - Delete a card
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const cardId = parseInt(params.id);
+    const { id } = await params;
+    const cardId = parseInt(id);
 
     const deletedCard = await db
       .delete(cards)

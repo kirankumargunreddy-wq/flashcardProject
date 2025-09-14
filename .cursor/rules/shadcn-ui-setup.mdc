@@ -1,7 +1,29 @@
 ---
 alwaysApply: true
 ---
-# shadcn/ui Setup and Usage Guide
+# shadcn/ui EXCLUSIVE UI Component Rules
+
+## 🚨 CRITICAL REQUIREMENT: SHADCN/UI COMPONENTS ONLY
+
+**THIS PROJECT USES EXCLUSIVELY SHADCN/UI COMPONENTS FOR ALL USER INTERFACE ELEMENTS.**
+
+**ZERO TOLERANCE POLICY: ANY use of non-shadcn/ui components will be REJECTED and MUST be refactored.**
+
+### ✅ ALLOWED - ONLY shadcn/ui Components
+- Use EXCLUSIVELY components from `@/components/ui/`
+- ALL buttons, inputs, cards, dialogs, forms, tables, etc. MUST be shadcn/ui
+- Icons ONLY from `lucide-react` are permitted
+- ONLY Tailwind classes for spacing, layout, and colors (no custom UI styling)
+
+### ❌ ABSOLUTELY FORBIDDEN - All Other UI Elements
+- **NEVER** use native HTML elements for UI (`<button>`, `<input>`, `<select>`, `<textarea>`, `<form>`, etc.)
+- **NEVER** use other UI libraries (Material-UI, Ant Design, Chakra UI, React Bootstrap, Mantine, etc.)
+- **NEVER** create custom CSS components outside shadcn/ui
+- **NEVER** use inline styles for UI elements
+- **NEVER** use unstyled HTML form elements
+- **NEVER** use CSS frameworks other than Tailwind (Bootstrap, Bulma, etc.)
+- **NEVER** use `<div>` or `<span>` with custom styling to create buttons, inputs, or UI components
+- **NEVER** use any UI component libraries not explicitly mentioned as allowed
 
 ## Initial Setup
 
@@ -29,6 +51,174 @@ npx shadcn@latest add dialog
 ```
 
 Replace `button` with any available component name.
+
+## 🔐 Clerk Authentication Integration - MODAL-ONLY POLICY
+
+### 🚨 MANDATORY: shadcn/ui + Modal-Only Authentication
+
+**ALL Clerk authentication interactions MUST use shadcn/ui Button components that trigger shadcn/ui Dialog modals.**
+
+**ZERO REDIRECTS ALLOWED: Authentication MUST happen in modals, never redirect to Clerk's hosted pages.**
+
+#### ✅ REQUIRED Authentication Patterns
+
+```typescript
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { SignIn, SignUp } from "@clerk/nextjs";
+
+// ✅ MANDATORY - Sign In with shadcn/ui Button + Modal
+<Dialog>
+  <DialogTrigger asChild>
+    <Button variant="default">Sign In</Button>
+  </DialogTrigger>
+  <DialogContent>
+    <SignIn />
+  </DialogContent>
+</Dialog>
+
+// ✅ MANDATORY - Sign Up with shadcn/ui Button + Modal
+<Dialog>
+  <DialogTrigger asChild>
+    <Button variant="outline">Sign Up</Button>
+  </DialogTrigger>
+  <DialogContent>
+    <SignUp />
+  </DialogContent>
+</Dialog>
+
+// ✅ MANDATORY - User Button with shadcn/ui styling
+import { UserButton } from "@clerk/nextjs";
+<div className="flex items-center">
+  <UserButton 
+    appearance={{
+      elements: {
+        avatarBox: "w-8 h-8", // Consistent with shadcn/ui sizing
+      }
+    }}
+  />
+</div>
+```
+
+#### ❌ ABSOLUTELY FORBIDDEN Authentication Patterns
+
+```typescript
+// ❌ NEVER - Native HTML buttons for auth
+<button onClick={() => signIn()}>Sign In</button>
+
+// ❌ NEVER - Clerk's default buttons (these redirect!)
+<SignInButton />
+<SignUpButton />
+<SignInButton mode="modal" /> // Still uses non-shadcn/ui button
+
+// ❌ NEVER - Custom styled buttons outside shadcn/ui
+<div className="custom-auth-button" onClick={signIn}>Sign In</div>
+
+// ❌ NEVER - Any redirects to Clerk's hosted pages
+<SignInButton mode="redirect" />
+<SignUpButton mode="redirect" />
+
+// ❌ NEVER - Links that redirect to /sign-in or /sign-up pages
+<Link href="/sign-in">Sign In</Link>
+
+// ❌ NEVER - Full-page authentication components (only in modals!)
+// This is FORBIDDEN in page components:
+export default function SignInPage() {
+  return <SignIn />; // NEVER DO THIS
+}
+```
+
+#### Required Components for Authentication
+
+Ensure these shadcn/ui components are installed for auth:
+
+```bash
+npx shadcn@latest add button
+npx shadcn@latest add dialog
+npx shadcn@latest add card  # For auth forms
+npx shadcn@latest add input # For custom auth forms if needed
+npx shadcn@latest add label # For form labels
+```
+
+#### 🚨 ABSOLUTE MODAL-ONLY AUTHENTICATION POLICY
+
+- **MANDATORY**: ALL sign-in/sign-up interactions MUST use shadcn/ui Dialog modals
+- **FORBIDDEN**: Full-page authentication routes (except for required Clerk webhook handlers)
+- **FORBIDDEN**: Redirects to external Clerk authentication pages  
+- **FORBIDDEN**: Any use of Clerk's `<SignInButton />` or `<SignUpButton />` components
+- **FORBIDDEN**: Links to `/sign-in` or `/sign-up` pages
+- **REQUIRED**: Authentication must feel seamlessly integrated with the app UI
+- **REQUIRED**: Users must never leave the current page for authentication
+
+#### Example Authentication Layout
+
+```typescript
+// ✅ CORRECT - Complete auth integration
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { useUser, SignIn, SignUp, UserButton } from "@clerk/nextjs";
+
+export function AuthNav() {
+  const { user, isLoaded } = useUser();
+
+  if (!isLoaded) {
+    return <Button variant="ghost" disabled>Loading...</Button>;
+  }
+
+  if (user) {
+    return <UserButton />;
+  }
+
+  return (
+    <div className="flex gap-2">
+      <Dialog>
+        <DialogTrigger asChild>
+          <Button variant="outline">Sign In</Button>
+        </DialogTrigger>
+        <DialogContent>
+          <SignIn />
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog>
+        <DialogTrigger asChild>
+          <Button variant="default">Sign Up</Button>
+        </DialogTrigger>
+        <DialogContent>
+          <SignUp />
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+```
+
+### 🔒 CLERK AUTHENTICATION COMPLIANCE CHECKLIST
+
+Before implementing authentication, verify ALL requirements are met:
+
+#### ✅ MANDATORY Requirements
+- [ ] ALL auth buttons use shadcn/ui Button component
+- [ ] ALL auth interactions happen in shadcn/ui Dialog modals
+- [ ] ZERO redirects to Clerk's hosted pages
+- [ ] NO use of `<SignInButton />` or `<SignUpButton />` 
+- [ ] NO full-page auth routes (except Clerk webhooks)
+- [ ] NO links to `/sign-in` or `/sign-up` pages
+
+#### ❌ AUTOMATIC FAILURES
+Any of these will cause immediate rejection:
+- Using `<SignInButton mode="redirect" />`
+- Using `<SignUpButton mode="redirect" />`
+- Creating `/sign-in/page.tsx` or `/sign-up/page.tsx` 
+- Using native `<button>` for authentication
+- Redirecting users away from the current page for auth
+
+#### 🎯 SUCCESS CRITERIA
+Authentication is implemented correctly when:
+- Users can sign in/up without leaving the current page
+- All auth UI uses exclusively shadcn/ui components
+- Authentication feels seamlessly integrated with the app
+- No external redirects occur during the auth flow
 
 ## Project Structure
 
@@ -136,3 +326,164 @@ When displaying user-generated content:
   <CardContent dangerouslySetInnerHTML={{__html: userContent}} />
 </Card>
 ```
+
+## 🔒 UI Component Enforcement
+
+### Mandatory Component Usage Patterns
+
+Every UI element in this project MUST follow these patterns:
+
+#### ✅ CORRECT - All UI Through shadcn/ui
+
+```typescript
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+// Buttons
+<Button variant="default">Primary Action</Button>
+<Button variant="outline">Secondary Action</Button>
+<Button variant="ghost">Subtle Action</Button>
+
+// Forms
+<Input type="text" placeholder="Enter text..." />
+<Input type="email" placeholder="Enter email..." />
+
+// Layout
+<Card>
+  <CardHeader>
+    <CardTitle>Card Title</CardTitle>
+  </CardHeader>
+  <CardContent>
+    Content goes here
+  </CardContent>
+</Card>
+
+// Modals
+<Dialog>
+  <DialogContent>
+    <DialogHeader>
+      <DialogTitle>Modal Title</DialogTitle>
+    </DialogHeader>
+    Content
+  </DialogContent>
+</Dialog>
+```
+
+#### ❌ ABSOLUTELY FORBIDDEN - Any Non-shadcn/ui Elements
+
+```typescript
+// ❌ NEVER - Native HTML elements for UI
+<button>Click me</button>
+<input type="text" />
+<select><option>Choice</option></select>
+<textarea placeholder="Enter text" />
+<form>Form content</form>
+<div className="card">Content</div>
+<span className="badge">Badge</span>
+
+// ❌ NEVER - Custom styled components or divs as UI
+<div className="custom-button" onClick={handleClick}>
+  Click me
+</div>
+<div className="my-card">Card content</div>
+<span className="my-badge">Badge</span>
+
+// ❌ NEVER - Unstyled elements with functionality
+<div onClick={handleClick}>Clickable content</div>
+<div>
+  <p>Content without proper UI components</p>
+</div>
+
+// ❌ NEVER - Other UI libraries or frameworks
+import { Button } from "react-bootstrap";     // FORBIDDEN
+import { Button } from "@mui/material";       // FORBIDDEN
+import { Button } from "@mantine/core";       // FORBIDDEN
+import { Button } from "antd";                // FORBIDDEN
+import { Button } from "@chakra-ui/react";    // FORBIDDEN
+
+// ❌ NEVER - CSS framework components
+<div className="btn btn-primary">Bootstrap Button</div>
+<div className="button is-primary">Bulma Button</div>
+
+// ❌ NEVER - Custom CSS modules or styled components
+import styles from './Button.module.css';
+<div className={styles.button}>Custom styled button</div>
+```
+
+### Component Installation Checklist
+
+Before building features, ensure these components are installed:
+
+```bash
+# Essential components for most features
+npx shadcn@latest add button
+npx shadcn@latest add input
+npx shadcn@latest add card
+npx shadcn@latest add dialog
+npx shadcn@latest add form
+npx shadcn@latest add label
+npx shadcn@latest add badge
+npx shadcn@latest add alert
+npx shadcn@latest add dropdown-menu
+npx shadcn@latest add toast
+npx shadcn@latest add separator
+npx shadcn@latest add tabs
+npx shadcn@latest add table
+```
+
+### 🚨 ZERO TOLERANCE ENFORCEMENT POLICY
+
+Every single component, page, and UI element MUST be verified to:
+
+1. ✅ Use EXCLUSIVELY shadcn/ui components from `@/components/ui/`
+2. ✅ Import components using proper aliases (`@/components/ui/...`)
+3. ✅ Apply consistent styling ONLY through shadcn/ui variants
+4. ✅ Use shadcn/ui Dialog for ALL modals (including auth)
+5. ✅ Use shadcn/ui Button for ALL clickable elements
+6. ✅ Use shadcn/ui Input/Form/Select for ALL user input
+7. ✅ Use shadcn/ui Card/Badge/Alert for ALL content containers
+8. ✅ NEVER use native HTML form elements or buttons
+9. ✅ NEVER use custom CSS classes for UI styling
+10. ✅ NEVER import or use any other UI library
+
+### 🚫 VIOLATION CONSEQUENCES - ZERO TOLERANCE
+
+**ANY** violation of these rules will result in:
+
+1. **IMMEDIATE REJECTION** of the code/component
+2. **MANDATORY REFACTORING** to use shadcn/ui exclusively
+3. **NO EXCEPTIONS** - even "small" or "temporary" violations are forbidden
+4. **CODE REVIEW FAILURE** until all violations are fixed
+
+### Examples of AUTOMATIC REJECTION:
+
+```typescript
+// ❌ INSTANT REJECTION - Any of these will fail code review
+<button>Any native button</button>
+<input type="text" />
+<div className="my-custom-button" onClick={click}>DIV button</div>
+import { Button } from "@mui/material";
+<form><input /></form>
+<select><option>Choice</option></select>
+```
+
+### ✅ ONLY ACCEPTABLE PATTERNS:
+
+```typescript
+// ✅ ONLY THESE PATTERNS ARE ACCEPTABLE
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog } from "@/components/ui/dialog";
+import { Card } from "@/components/ui/card";
+
+<Button>Correct button</Button>
+<Input type="text" />
+<Dialog>Modal content</Dialog>
+<Card>Card content</Card>
+```
+
+---
+
+**CRITICAL REMINDER**: This project's success depends on ABSOLUTE CONSISTENCY with shadcn/ui components. NO EXCEPTIONS.

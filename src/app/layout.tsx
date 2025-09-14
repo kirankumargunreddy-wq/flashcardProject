@@ -2,14 +2,15 @@ import type { Metadata } from "next";
 import { Poppins } from "next/font/google";
 import {
   ClerkProvider,
-  SignInButton,
-  SignUpButton,
+  SignIn,
+  SignUp,
   SignedIn,
   SignedOut,
   UserButton,
 } from "@clerk/nextjs";
 import { dark } from "@clerk/themes";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTrigger, DialogTitle, DialogHeader } from "@/components/ui/dialog";
 import "./globals.css";
 
 const poppinsSans = Poppins({
@@ -48,16 +49,28 @@ export default function RootLayout({
             <h1 className="text-xl font-bold">Flashcard App</h1>
             <div className="flex items-center gap-4">
               <SignedOut>
-                <SignInButton mode="modal">
-                  <Button variant="default">
-                    Sign In
-                  </Button>
-                </SignInButton>
-                <SignUpButton mode="modal">
-                  <Button variant="secondary">
-                    Sign Up
-                  </Button>
-                </SignUpButton>
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <Button variant="default">Sign In</Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Sign In</DialogTitle>
+                    </DialogHeader>
+                    <SignIn routing="hash" />
+                  </DialogContent>
+                </Dialog>
+                <Dialog>
+                  <DialogTrigger asChild>
+                    <Button variant="secondary">Sign Up</Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Sign Up</DialogTitle>
+                    </DialogHeader>
+                    <SignUp routing="hash" />
+                  </DialogContent>
+                </Dialog>
               </SignedOut>
               <SignedIn>
                 <UserButton />
