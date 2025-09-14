@@ -1,0 +1,55 @@
+---
+alwaysApply: true
+description: "Data handling and validation guidelines for the flashcard project"
+---
+
+# Data Handling Guidelines
+
+## Server Components for Data Retrieval
+All data retrieval operations must be performed using **Server Components**. This ensures:
+- Server-side rendering benefits
+- Better performance and SEO
+- Reduced client-side JavaScript bundle
+
+## Server Actions for Database Mutations
+All database operations that modify data (CREATE, UPDATE, DELETE) must be implemented using **Server Actions**:
+- Use `"use server"` directive
+- Implement in separate files or at the top of server components
+- Handle errors appropriately with try-catch blocks
+
+## Zod for Data Validation
+All data validation must be done using **Zod**:
+- Create Zod schemas for all data structures
+- Validate all incoming data before processing
+- Use Zod's type inference for TypeScript types
+- Always validate data at the boundary (API routes, server actions)
+
+## TypeScript Types for Server Actions
+Data passed to server actions must:
+- Have proper TypeScript types (derived from Zod schemas when possible)
+- **Never use `FormData` as the type** - always parse and validate to proper types
+- Use Zod's `z.infer<typeof Schema>` to derive types from validation schemas
+- Ensure type safety throughout the data flow
+
+## Example Pattern
+```typescript
+// Define Zod schema
+const CreateCardSchema = z.object({
+  question: z.string().min(1),
+  answer: z.string().min(1),
+  deckId: z.string().uuid()
+});
+
+type CreateCardInput = z.infer<typeof CreateCardSchema>;
+
+// Server action with proper validation
+export async function createCard(data: CreateCardInput) {
+  "use server";
+  
+  // Validate input
+  const validatedData = CreateCardSchema.parse(data);
+  
+  // Perform database operation
+  // ... implementation
+}
+```
